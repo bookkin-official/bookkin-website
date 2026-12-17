@@ -1,0 +1,543 @@
+.hero {
+  --focus: var(--gold);
+  --direction: 1;
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+  background: #0a141a;
+  color: #fffdf6;
+  border-radius: 0 0 clamp(24px, 3.6vw, 64px) clamp(24px, 3.6vw, 64px);
+  touch-action: pan-y pinch-zoom;
+}
+.hero.reverse {
+  --direction: -1;
+}
+.scenery,
+.scenery .scene-frame,
+.scenery picture,
+.scenery::after {
+  position: absolute;
+  inset: 0;
+}
+.scenery {
+  z-index: -1;
+}
+.scenery::after {
+  content: "";
+  background:
+    linear-gradient(0deg, #0a111880, transparent 33%),
+    linear-gradient(90deg, #07121ad1 0%, #08131b8a 34%, transparent 68%);
+  z-index: 2;
+}
+.scene-frame {
+  overflow: hidden;
+}
+.scenery picture {
+  --focus-x: 0.75;
+  --focus-y: 0.35;
+  container-type: size;
+  opacity: 0;
+  transition: transform 1s var(--ease);
+}
+.scenery picture.outgoing,
+.scenery picture[aria-hidden="false"] {
+  opacity: 1;
+}
+.scene-frame:has(> [aria-hidden="false"]) {
+  z-index: 1;
+}
+.hero.changed .scene-frame:has(> [aria-hidden="false"]) {
+  --turn: 0.85s cubic-bezier(0.7, 0, 0.18, 1);
+  background: #ffd887;
+  animation: panorama var(--turn);
+}
+.scenery img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: calc(var(--focus-x) * 100%) calc(var(--focus-y) * 100%);
+}
+.scenery [data-scene="1"] {
+  --focus-x: 0.7;
+}
+.scenery [data-scene="2"] {
+  --focus-x: 0.82;
+}
+/* Pan and zoom the glass and the photograph as one surface. */
+.scenery picture:is([aria-hidden="false"], .outgoing) {
+  animation: settle 5.8s both cubic-bezier(0.25, 0.6, 0.45, 1);
+}
+/* Match object-fit: cover. The display corners are measured in the original
+   1672 × 941 photos, so changing the crop also moves the localized screen. */
+.scenery picture:is([data-scene="1"], [data-scene="2"])::after {
+  content: "";
+  position: absolute;
+  --unit: max(100cqw / 1672, 100cqh / 941);
+  left: calc(
+    100% * var(--focus-x) + (var(--x) - 1672 * var(--focus-x)) * var(--unit)
+  );
+  top: calc(
+    100% * var(--focus-y) + (var(--y) - 941 * var(--focus-y)) * var(--unit)
+  );
+  width: calc(var(--w) * var(--unit));
+  height: calc(var(--h) * var(--unit));
+  background: var(--home-screen) center / 100% 100% no-repeat;
+  border-radius: 12% / 5.5%;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.scenery [data-scene="1"]::after {
+  --x: 1131;
+  --y: 271;
+  --w: 164;
+  --h: 386;
+  transform: skew(-3.95deg, 0.35deg);
+  /* The reader's palm crosses the lower right corner. */
+  clip-path: polygon(
+    0 0, 100% 0, 96.5% 86%, 86% 99.5%, 11% 96.8%, 6% 96.3%,
+    2.5% 95.2%, 0.5% 93.5%, 0 91%
+  );
+  opacity: 0.92;
+}
+.scenery [data-scene="2"]::after {
+  --x: 1293;
+  --y: 392;
+  --w: 86;
+  --h: 199;
+  transform: skew(-0.65deg, 0.5deg);
+  opacity: 0.88;
+}
+.hero-inner {
+  --control-space: clamp(90px, 13svh, 140px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+  padding-block: calc(var(--header) + 42px) calc(var(--control-space) + 24px);
+  position: relative;
+}
+.hero-copy {
+  max-width: 54%;
+}
+.scene-layers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scene-layers [data-scene] {
+  grid-area: 1/1;
+  visibility: hidden;
+  align-self: center;
+}
+.scene-layers [aria-hidden="false"] {
+  visibility: visible;
+}
+.hero h1 {
+  font-size: clamp(3.65rem, min(7.05vw, 12.6svh), 8.125rem);
+  line-height: 0.995;
+  letter-spacing: -0.048em;
+  word-spacing: 0.04em;
+  font-weight: 720;
+}
+.headline-first,
+.headline-last {
+  display: block;
+}
+.hero h1 [data-scene="1"],
+.hero h1 [data-scene="2"] {
+  font-size: 0.874em;
+}
+.hero h1 em {
+  position: relative;
+  display: inline-block;
+  font-size: 1.13em;
+  line-height: 0.83;
+  letter-spacing: -0.047em;
+}
+.hero em svg {
+  position: absolute;
+  width: 106%;
+  height: 0.17em;
+  bottom: -0.056em;
+  left: -5%;
+  color: var(--onepile);
+  rotate: -3deg;
+  transform-origin: left;
+}
+.hero-description {
+  font-size: clamp(1rem, 1.35vw, 1.38rem);
+  font-weight: 500;
+  line-height: 1.52;
+  letter-spacing: -0.015em;
+  max-width: 26em;
+  margin-top: clamp(28px, 4.6svh, 52px);
+  text-wrap: pretty;
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 30px;
+  margin-top: clamp(26px, 4.2svh, 46px);
+}
+.explore-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  letter-spacing: -0.02em;
+  font-size: 0.93rem;
+  font-weight: 650;
+}
+.explore-link:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--onepile);
+}
+.scene-controls {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  bottom: clamp(28px, 5.5svh, 64px);
+}
+.circle,
+.playback {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  transition:
+    color 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.previous svg {
+  rotate: 180deg;
+}
+.scene-count {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-left: 17px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.timer {
+  width: clamp(80px, 9vw, 168px);
+  height: 2px;
+  background: #fff5;
+}
+.timer span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: currentColor;
+}
+.playback {
+  border: 0;
+  width: 44px;
+  height: 44px;
+}
+.playback svg {
+  stroke-width: 2.8;
+}
+.playback.paused svg:first-child,
+.playback:not(.paused) svg:last-child {
+  display: none;
+}
+.playback svg:last-child {
+  fill: currentColor;
+  stroke-width: 1.5;
+}
+.hero.changed .scenery picture[aria-hidden="false"] {
+  /* Slightly offset reveals show a moving strip of paper between photographs. */
+  animation:
+    settle 5.8s both cubic-bezier(0.25, 0.6, 0.45, 1),
+    page-edge var(--turn);
+}
+.hero:has(.playback.paused) .scenery picture,
+.hero .scenery picture.outgoing {
+  animation-play-state: paused, running;
+}
+@media (hover: hover) {
+  .circle:hover,
+  .playback:hover {
+    background: var(--onepile);
+    color: var(--on-onepile);
+    border-color: var(--onepile);
+  }
+}
+@keyframes page-edge {
+  from {
+    clip-path: inset(
+      0 calc(53% - var(--direction) * 53%) 0 calc(53% + var(--direction) * 53%)
+    );
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes panorama {
+  from {
+    clip-path: inset(
+      0 calc(50% - var(--direction) * 50%) 0 calc(50% + var(--direction) * 50%)
+    );
+    transform: translateX(calc(var(--direction) * 5%));
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(1.045);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.hero [aria-hidden="false"] .headline-first,
+.hero [aria-hidden="false"] .headline-last,
+.hero-description [aria-hidden="false"] {
+  animation: lift 0.68s var(--ease) both;
+}
+.hero [aria-hidden="false"] .headline-first {
+  animation-delay: 0.065s;
+}
+.hero [aria-hidden="false"] .headline-last {
+  animation-delay: 0.13s;
+}
+.hero [aria-hidden="false"] em svg {
+  animation: draw 0.48s var(--ease) 0.46s both;
+}
+.hero-description [aria-hidden="false"] {
+  animation-delay: 0.19s;
+}
+:lang(zh) .hero h1 {
+  line-height: 1.22;
+  font-size: min(6.1vw, 11svh, 7rem);
+  letter-spacing: -0.025em;
+  word-spacing: 0;
+}
+:lang(zh) .hero h1 [data-scene] {
+  font-size: 1em;
+}
+:lang(zh) .hero h1 em {
+  font-size: 1em;
+  letter-spacing: 0;
+}
+:lang(zh) .hero em svg {
+  left: 0;
+  width: 76%;
+  bottom: -0.23em;
+}
+@media (max-width: 1000px) {
+  .hero-copy {
+    max-width: 58%;
+  }
+  .hero h1 {
+    font-size: 7.6vw;
+  }
+  .hero-description {
+    max-width: 21em;
+  }
+  .hero-actions {
+    column-gap: 24px;
+  }
+}
+@media (4/5 < aspect-ratio <= 4/3) {
+  .scenery [data-scene="0"] {
+    --focus-y: 0.65;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .hero-inner {
+    justify-content: flex-end;
+    padding-top: 46svh;
+    padding-bottom: clamp(98px, 12svh, 145px);
+  }
+  .hero-copy {
+    max-width: 100%;
+  }
+  .hero h1 {
+    font-size: min(12.6vw, 8.4svh, 6.6rem);
+  }
+  :lang(zh) .hero h1 {
+    font-size: min(11.4vw, 7.4svh, 6rem);
+  }
+  .hero-description {
+    max-width: 26em;
+    margin-top: 22px;
+  }
+  .hero-actions {
+    margin-top: 22px;
+  }
+  /* On tall screens, frame the same reader and use a dark field for the text below. */
+  .scenery {
+    bottom: auto;
+    height: min(65svh, 69%);
+  }
+  .scenery picture {
+    --focus-x: 0.86;
+    --focus-y: 0.5;
+  }
+  .scenery [data-scene="1"] {
+    --focus-x: 0.86;
+  }
+  .scenery [data-scene="2"] {
+    --focus-x: 0.91;
+  }
+  .scenery::after {
+    background: linear-gradient(
+      180deg,
+      transparent 57%,
+      #0a141a52 78%,
+      #0a141a 100%
+    );
+  }
+  .hero-actions {
+    row-gap: 9px;
+  }
+  .scene-controls {
+    bottom: clamp(24px, 4svh, 52px);
+  }
+}
+@media (max-width: 690px) {
+  .hero-actions {
+    column-gap: 22px;
+  }
+  .hero-description {
+    font-size: 0.96rem;
+  }
+  .scene-count {
+    gap: 10px;
+    margin-left: 4px;
+    font-size: 0.78rem;
+  }
+  .scene-controls {
+    gap: 7px;
+  }
+  .circle {
+    width: 44px;
+    height: 44px;
+  }
+  .timer {
+    width: 64px;
+  }
+}
+@media (max-width: 365px) {
+  .hero-actions {
+    column-gap: 14px;
+  }
+  .scene-count {
+    gap: 8px;
+  }
+  .timer {
+    width: 38px;
+  }
+  .hero-description {
+    font-size: 0.875rem;
+  }
+}
+@media (max-height: 740px) and (max-aspect-ratio: 4/5) {
+  .hero-inner {
+    padding-block: 36svh 80px;
+  }
+  .hero-actions {
+    margin-top: 16px;
+    row-gap: 5px;
+  }
+  .hero-description {
+    margin-top: 18px;
+  }
+  .scenery {
+    height: 56svh;
+  }
+  .scenery::after {
+    background: linear-gradient(
+      180deg,
+      transparent 47%,
+      #0a141a88 73%,
+      #0a141a
+    );
+  }
+  .scene-controls {
+    bottom: 20px;
+  }
+}
+@media (max-height: 660px) and (min-aspect-ratio: 4/5) {
+  .hero-inner {
+    padding-block: 100px 94px;
+  }
+  .hero h1 {
+    font-size: min(7.5vw, 4.5rem);
+  }
+  .hero-description {
+    margin-top: 20px;
+  }
+  .hero-actions {
+    margin-top: 18px;
+  }
+  .scene-controls {
+    bottom: 24px;
+  }
+}
+/* Keep the store icons and explore link together on short displays. */
+@media (min-aspect-ratio: 4/5) and (max-width: 660px),
+  (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .hero-actions {
+    min-width: min(280px, calc(100vw - var(--edge) * 2));
+    gap: 5px 16px;
+  }
+}
+@media (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .hero-inner {
+    padding-block: calc(var(--header) + 15px) 78px;
+  }
+  .hero h1 {
+    font-size: min(7.5vw, 11.75svh);
+  }
+  .hero-description {
+    font-size: 0.875rem;
+    line-height: 1.4;
+    margin-top: 15px;
+    max-width: 28em;
+  }
+  .hero-actions {
+    margin-top: 14px;
+  }
+  .explore-link {
+    font-size: 0.875rem;
+  }
+  .scene-controls {
+    bottom: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer span {
+    transform: none;
+  }
+}

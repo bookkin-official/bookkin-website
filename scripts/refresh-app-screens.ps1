@@ -30,7 +30,7 @@ try {
         }
         $appRevision = (& git rev-parse HEAD).Trim()
         if ($LASTEXITCODE -ne 0) { throw 'Unable to identify app source revision.' }
-        Write-Output "Captured Profile, People and scan review for EN/Hant/Hans at 780 x 1688 from $appRevision"
+        Write-Output "Captured Home, Profile, People and scan review for EN/Hant/Hans at 780 x 1688 from $appRevision"
     } finally {
         Pop-Location
     }

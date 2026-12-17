@@ -1,0 +1,167 @@
+---
+import { Image, getImage } from "astro:assets";
+import Icon from "./Icon.astro";
+import { translations, type Locale } from "../content/home";
+import reading from "../assets/lifestyle/shelf.png";
+import scanning from "../assets/lifestyle/spines.png";
+import friends from "../assets/lifestyle/reading-group.png";
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const copy = translations[locale];
+const screens = import.meta.glob<{ default: ImageMetadata }>(
+  "../assets/screens/*.png",
+  { eager: true },
+);
+const shortLocale = { en: "en", "zh-Hant": "hant", "zh-Hans": "hans" }[locale];
+const screen = (name: string) =>
+  screens[`../assets/screens/${name}-${shortLocale}.png`].default;
+const previewImages = [screen("scan"), screen("profile"), screen("people")];
+const fullImages = await Promise.all(
+  previewImages.map((src) =>
+    getImage({ src, width: 780, format: "webp", quality: 92 }),
+  ),
+);
+const photos = [scanning, reading, friends];
+---
+
+<section class="features" id="features" aria-labelledby="features-heading">
+  {copy.chapters.map((_, i) => (
+    <span
+      class="chapter-stop"
+      data-stop
+      style={"--chapter:" + i}
+      aria-hidden="true"
+    ></span>
+  ))}
+  <div class="gallery-stage">
+    <div class="gallery-heading wrap">
+      <h2 id="features-heading">{copy.tourTitle}</h2>
+      <nav aria-label={copy.tourTitle} class="chapter-nav">
+        {copy.chapters.map((chapter, i) => (
+          <a href={"#chapter-" + (i + 1)} data-chapter-link>
+            <span aria-hidden="true">0{i + 1}</span>
+            {chapter.tab}
+          </a>
+        ))}
+      </nav>
+    </div>
+    <div class="gallery-track wrap">
+      {copy.chapters.map((chapter, i) => (
+        <article
+          class={`tour-panel tour-panel-${i}`}
+          id={"chapter-" + (i + 1)}
+          data-tour-panel
+          aria-labelledby={"chapter-title-" + i}
+        >
+          <div class="feature-copy">
+            <p class="eyebrow">
+              {copy.chapter} 0{i + 1}
+            </p>
+            <h3 id={"chapter-title-" + i}>{chapter.title}</h3>
+            <p>{chapter.text}</p>
+            <a
+              class="pill"
+              href={fullImages[i].src}
+              data-preview
+              data-preview-title={chapter.screen}
+            >
+              {copy.view}
+              <Icon name="expand" size={18} />
+              <span class="sr-only">, {chapter.screen}</span>
+            </a>
+          </div>
+          <figure class="feature-visual">
+            <div class="chapter-photo">
+              <Image
+                src={photos[i]}
+                alt={chapter.photoAlt}
+                widths={[280, 400, 480, 640, 880, 1100]}
+                sizes="auto, (max-width: 760px) 56vw, 32vw"
+                width={640}
+                format="webp"
+                quality={85}
+                loading="lazy"
+              />
+            </div>
+            <a
+              class="feature-phone"
+              href={fullImages[i].src}
+              data-preview
+              data-preview-title={chapter.screen}
+              aria-label={copy.view + ", " + chapter.screen}
+            >
+              <span class="phone-rail" aria-hidden="true"></span>
+              <span class="phone-glass">
+                <Image
+                  src={previewImages[i]}
+                  alt={chapter.alt}
+                  widths={[180, 260, 360, 480, 720]}
+                  sizes="(max-width: 760px) 34vw, 220px"
+                  width={260}
+                  format="webp"
+                  quality={88}
+                  loading="lazy"
+                />
+              </span>
+              <svg
+                class="pencil-rays"
+                viewBox="0 0 72 68"
+                aria-hidden="true"
+                fill="currentColor"
+              >
+                <path d="M5 31Q9 -1 17 0T9 33ZM23 42Q55 4 57 12Q59 15 26 45ZM36 59Q74 49 71 56L70 59Q52 59 37 64Z" />
+              </svg>
+            </a>
+            <figcaption>{copy.actual}</figcaption>
+          </figure>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+<dialog
+  id="screen-preview"
+  class="screen-dialog"
+  aria-labelledby="screen-preview-heading"
+  data-loading={copy.loading}
+  data-error={copy.loadError}
+>
+  <div class="dialog-heading">
+    <h2 id="screen-preview-heading" data-preview-heading>
+      {copy.nav[0]}
+    </h2>
+    <button type="button" data-preview-close aria-label={copy.close}>
+      <Icon name="close" />
+    </button>
+  </div>
+  <nav class="preview-tabs" aria-label={copy.previewNav}>
+    {copy.chapters.map((chapter, index) => (
+      <button
+        type="button"
+        data-preview-select
+        data-index={index}
+        aria-pressed={index === 0 ? "true" : "false"}
+      >
+        {chapter.tab}
+      </button>
+    ))}
+  </nav>
+  <div class="preview-frame" data-preview-frame>
+    <img data-preview-image width="780" height="1688" alt="" />
+  </div>
+  <div class="preview-footer">
+    <p>{copy.actual}</p>
+    <a
+      href={fullImages[0].src}
+      data-preview-original
+      target="_blank"
+      rel="noopener"
+    >
+      {copy.original}
+      <Icon name="expand" size={15} />
+    </a>
+  </div>
+  <p class="sr-only" role="status" data-preview-status></p>
+</dialog>

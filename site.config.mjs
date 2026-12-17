@@ -2,7 +2,7 @@
 // The public website and the Bookkin app have separate origins.
 export const settings = {
   SITE_URL: 'https://web.bookkin.net/',
-  APP_STORE_URL: '',
+  APP_STORE_URL: 'https://apps.apple.com/app/id6826182086',
   GOOGLE_PLAY_URL: 'https://play.google.com/store/apps/details?id=app.bookkin.bookkin',
   TESTFLIGHT_URL: '',
   ANDROID_APK_URL: '',

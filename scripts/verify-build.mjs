@@ -5,6 +5,7 @@ import sharp from "sharp";
 import jsQR from "jsqr";
 import { site, settings } from "../site.config.mjs";
 import { locales } from "../src/content/locales.mjs";
+import { translations } from "../src/content/home.ts";
 import {
   documents,
   documentKeys,
@@ -42,12 +43,41 @@ const pages = [
 ];
 const escape = (text) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const stores = [
+  {
+    url: settings.APP_STORE_URL,
+    icon: "apple.svg",
+    label: "appStore",
+    badge: "app-store.svg",
+    code: "app-store-qr.png",
+  },
+  {
+    url: settings.GOOGLE_PLAY_URL,
+    icon: "google-play.svg",
+    label: "play",
+    badge: "google-play.png",
+    code: "download-qr.png",
+  },
+];
+
 const localPaths = new Set();
 for (const entry of pages) {
   const page = entry.file;
   const { locale, kind, path } = entry;
   const html = await readFile(`dist/${page}`, "utf8");
+  const copy = translations[locale];
   const is404 = kind === "not-found";
+  const footer = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)?.[1] ?? "";
+  for (const [url, logo, caption] of [
+    ["https://www.onepiletech.com/", "OnePile", copy.owner],
+    ["https://www.johncrm.com/", "JOHN CRM", copy.chat],
+  ]) {
+    const credit = [...footer.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].find(
+      ([link]) => link.includes(`href="${url}"`),
+    )?.[1];
+    assert.ok(credit?.includes(`alt="${logo}"`), `${page} linked ${logo} logo`);
+    assert.ok(credit.includes(escape(caption)), `${page} ${logo} caption`);
+  }
   const widgets = [
     ...html.matchAll(
       /<script\b[^>]*\bsrc="https:\/\/app\.johncrm\.com\/widget\/chat\.js"[^>]*>/g,
@@ -86,11 +116,92 @@ for (const entry of pages) {
     assert.ok(html.includes("data-theme-toggle"), `${page} theme control`);
   }
   if (kind === "home") {
-    assert.ok(html.includes('id="download"'), `${page} download anchor`);
+    const { hero, chapters } = copy;
+    const scenes = [
+      ...html.matchAll(
+        /<picture\b[^>]*data-scene="(\d+)"[^>]*>[\s\S]*?<\/picture>/g,
+      ),
+    ];
+    assert.equal(scenes.length, 3, `${page} scene count`);
+    assert.equal(hero.slides.length, scenes.length, `${page} localized scenes`);
+    const screen = html.match(/--home-screen: url\(&quot;([^&]+)&quot;\)/)?.[1];
+    const language = locale.replace("zh-", "").toLowerCase();
     assert.ok(
-      html.includes(settings.GOOGLE_PLAY_URL),
-      `${page} Play Store link`,
+      screen?.startsWith(site.base) && screen.includes(`/home-${language}.`),
+      `${page} localized Bookkin Home screen`,
     );
+    localPaths.add(decodeURIComponent(screen.slice(site.base.length)));
+    for (const [i, slide] of hero.slides.entries()) {
+      assert.equal(Number(scenes[i][1]), i, `${page} scene order`);
+      assert.ok(
+        scenes[i][0].includes(`alt="${escape(slide.alt)}"`),
+        `${page} scene ${i + 1} image description`,
+      );
+      assert.ok(
+        scenes[i][0].includes(`aria-hidden="${i !== 0}"`),
+        `${page} initial scene`,
+      );
+      assert.ok(
+        html.includes(escape(slide.text)),
+        `${page} scene ${i + 1} description`,
+      );
+    }
+    for (const label of [hero.previous, hero.next, hero.pause])
+      assert.ok(
+        html.includes(`aria-label="${escape(label)}"`),
+        `${page} ${label}`,
+      );
+    assert.equal(chapters.length, 3, `${page} app chapters`);
+    for (const [i, chapter] of chapters.entries()) {
+      assert.ok(
+        html.includes(`id="chapter-${i + 1}"`),
+        `${page} chapter anchor`,
+      );
+      assert.ok(
+        html.includes(escape(chapter.title)),
+        `${page} chapter ${i + 1}`,
+      );
+      assert.ok(
+        html.includes(`data-preview-title="${escape(chapter.screen)}"`),
+        `${page} preview ${i + 1}`,
+      );
+    }
+    assert.ok(html.includes('id="download"'), `${page} download anchor`);
+    const storeLinks = [
+      ...html.matchAll(
+        /<a\b[^>]*class="store-(?:icon|badge)"[^>]*>[\s\S]*?<\/a>/g,
+      ),
+    ].map(([link]) => link);
+    assert.equal(
+      storeLinks.length,
+      stores.length * 2,
+      `${page} both stores in hero and download`,
+    );
+    for (const [i, { url, icon, label, badge, code }] of stores.entries()) {
+      const heroLink = storeLinks[i];
+      const downloadLink = storeLinks[i + stores.length];
+      assert.ok(
+        url &&
+          [heroLink, downloadLink].every(
+            (link) =>
+              link.includes(`href="${url}"`) &&
+              link.includes(`alt="${escape(copy[label])}"`),
+          ),
+        `${page} ${badge} destination and accessible name`,
+      );
+      assert.ok(
+        heroLink.includes('class="store-icon"') &&
+          heroLink.includes(site.asset("brands/" + icon)) &&
+          !heroLink.includes("store-badges/"),
+        `${page} standalone ${icon}`,
+      );
+      assert.ok(
+        downloadLink.includes('class="store-badge"') &&
+          downloadLink.includes(site.asset("store-badges/" + badge)) &&
+          downloadLink.includes(site.asset(code)),
+        `${page} ${badge} and corresponding ${code}`,
+      );
+    }
     assert.ok(
       !html.includes("download-unlinked"),
       `${page} has no disabled release buttons`,
@@ -197,6 +308,16 @@ for (const file of await readdir("dist/_astro")) {
     );
   }
 }
+for (const locale of locales) {
+  const artwork = await readFile(`dist/og-${locale}.png`);
+  const { width, height } = await sharp(artwork).metadata();
+  assert.deepEqual([width, height], [1200, 630], `${locale} sharing image`);
+  if (locale === "en")
+    assert.ok(
+      artwork.equals(await readFile("dist/og.png")),
+      "English sharing image alias",
+    );
+}
 const sitemap = await readFile("dist/sitemap-0.xml", "utf8");
 for (const locale of locales)
   assert.ok(
@@ -218,16 +339,18 @@ assert.ok(
     site.absolute("sitemap-index.xml"),
   ),
 );
-const { data, info } = await sharp("dist/download-qr.png")
-  .ensureAlpha()
-  .raw()
-  .toBuffer({ resolveWithObject: true });
-const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height);
-assert.equal(
-  qr?.data,
-  settings.GOOGLE_PLAY_URL,
-  "QR decodes directly to Bookkin on Google Play",
-);
+for (const { url, code } of stores) {
+  const { data, info } = await sharp(`dist/${code}`)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const qr = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+  assert.equal(
+    qr?.data,
+    url,
+    `${code} decodes directly to the Bookkin listing`,
+  );
+}
 console.log(
-  `Verified ${pages.length} pages, ${localPaths.size} assets, language metadata, sitemap, downloads and QR for ${site.siteUrl}`,
+  `Verified ${pages.length} pages, ${localPaths.size} assets, language metadata, sitemap, store icons, badges and both QR codes for ${site.siteUrl}`,
 );

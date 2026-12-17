@@ -1,0 +1,65 @@
+---
+import { site, settings } from "../../site.config.mjs";
+import { translations, type Locale } from "../content/home";
+
+interface Props {
+  locale: Locale;
+  showCodes?: boolean;
+}
+const { locale, showCodes = false } = Astro.props;
+const copy = translations[locale];
+const stores = [
+  {
+    url: settings.APP_STORE_URL,
+    label: copy.appStore,
+    platform: copy.appleDevices,
+    icon: "apple.svg",
+    badge: "app-store.svg",
+    size: [120, 40],
+    qr: "app-store-qr.png",
+  },
+  {
+    url: settings.GOOGLE_PLAY_URL,
+    label: copy.play,
+    platform: "Android",
+    icon: "google-play.svg",
+    badge: "google-play.png",
+    size: [478, 142],
+    qr: "download-qr.png",
+  },
+];
+---
+
+<div class={showCodes ? "store-links with-codes" : "store-icons"}>
+  {stores.map((store) => (
+    <a class={showCodes ? "store-badge" : "store-icon"} href={store.url}>
+      {showCodes ? (
+        <>
+          <span>{store.platform}</span>
+          <img
+            class="store-qr"
+            src={site.asset(store.qr)}
+            alt=""
+            width="480"
+            height="480"
+            loading="lazy"
+          />
+          <img
+            class="store-art"
+            src={site.asset("store-badges/" + store.badge)}
+            alt={store.label}
+            width={store.size[0]}
+            height={store.size[1]}
+          />
+        </>
+      ) : (
+        <img
+          src={site.asset("brands/" + store.icon)}
+          alt={store.label}
+          width="32"
+          height="32"
+        />
+      )}
+    </a>
+  ))}
+</div>

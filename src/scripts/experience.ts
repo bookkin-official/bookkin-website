@@ -1,16 +1,13 @@
+import { setupStory } from "./story";
+import { setupGallery } from "./gallery";
+
 // Optional enhancements. The server-rendered page and image links work without this file.
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const activeAnimations = new Set<Animation>();
 const elementAnimations = new WeakMap<Element, Animation>();
 const easing = "cubic-bezier(.2,.7,.2,1)";
 
-function animateIn(
-  element: Element,
-  duration = 400,
-  distance = 10,
-  delay = 0,
-  turn = false,
-) {
+function animateIn(element: Element, duration = 400, distance = 10, delay = 0) {
   elementAnimations.get(element)?.cancel();
   if (reducedMotion.matches || typeof element.animate !== "function") return;
   try {
@@ -18,7 +15,7 @@ function animateIn(
       [
         {
           opacity: 0.5,
-          transform: `${turn ? "perspective(1200px) rotateY(-8deg) " : ""}translateY(${distance}px)`,
+          transform: `translateY(${distance}px)`,
         },
         { opacity: 1, transform: "translateY(0)" },
       ],
@@ -36,79 +33,6 @@ function animateIn(
   } catch {
     // The underlying content stays visible if the animation API is unavailable.
   }
-}
-
-function setupTour(root: HTMLElement) {
-  const controls = root.querySelector<HTMLElement>("[data-tour-controls]");
-  const tabs = Array.from(
-    root.querySelectorAll<HTMLButtonElement>("button[data-tour-tab]"),
-  );
-  const panels = Array.from(
-    root.querySelectorAll<HTMLElement>("[data-tour-panel]"),
-  );
-  if (!controls || !tabs.length || tabs.length !== panels.length) return;
-  const orderedPanels = tabs.map((tab, index) =>
-    panels.find(
-      (panel) =>
-        tab.dataset.index === String(index) &&
-        tab.id === `tour-tab-${index}` &&
-        panel.id === `tour-panel-${index}` &&
-        tab.getAttribute("aria-controls") === panel.id,
-    ),
-  );
-  if (orderedPanels.some((panel) => !panel)) return;
-  const matchedPanels = orderedPanels as HTMLElement[];
-  let activeIndex = 0;
-
-  function select(index: number, moveFocus = false, animate = true) {
-    if (!tabs[index]) return;
-    const changed = index !== activeIndex;
-    tabs.forEach((tab, tabIndex) => {
-      tab.setAttribute("aria-selected", String(tabIndex === index));
-      tab.tabIndex = tabIndex === index ? 0 : -1;
-      matchedPanels[tabIndex].hidden = tabIndex !== index;
-    });
-    activeIndex = index;
-    if (moveFocus) tabs[index].focus({ preventScroll: true });
-    if (changed && animate) animateIn(matchedPanels[index], 650, 12, 0, true);
-  }
-
-  tabs.forEach((tab, index) => {
-    tab.type = "button";
-    tab.addEventListener("click", () => select(index));
-    tab.addEventListener("keydown", (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      let next: number;
-      switch (event.key) {
-        case "ArrowRight":
-          next = (index + 1) % tabs.length;
-          break;
-        case "ArrowLeft":
-          next = (index + tabs.length - 1) % tabs.length;
-          break;
-        case "Home":
-          next = 0;
-          break;
-        case "End":
-          next = tabs.length - 1;
-          break;
-        default:
-          return;
-      }
-      event.preventDefault();
-      select(next, true);
-    });
-    tab.setAttribute("role", "tab");
-    matchedPanels[index].setAttribute("role", "tabpanel");
-    matchedPanels[index].setAttribute("aria-labelledby", tab.id);
-    matchedPanels[index].tabIndex = 0;
-  });
-  controls.setAttribute("role", "tablist");
-  if (!controls.hasAttribute("aria-label"))
-    controls.setAttribute("aria-label", "探索閱見");
-  select(0, false, false);
-  root.dataset.enhanced = "true";
-  controls.hidden = false;
 }
 
 function setupPreview() {
@@ -359,60 +283,6 @@ function setupPreview() {
     });
 }
 
-function setupMobileMenu() {
-  const menu = document.querySelector<HTMLDetailsElement>(
-    "details.mobile-menu",
-  );
-  const summary = menu?.querySelector("summary");
-  if (!menu || !summary) return;
-  menu.addEventListener("toggle", () => {
-    const navigation = menu.querySelector("nav");
-    if (menu.open && navigation) animateIn(navigation, 180, 5);
-  });
-  menu.addEventListener("keydown", (event) => {
-    if (event.key !== "Tab") return;
-    // Let keyboard focus move first. Pointer blur must not hide a link before activation.
-    requestAnimationFrame(() => {
-      if (menu.open && !menu.contains(document.activeElement))
-        menu.open = false;
-    });
-  });
-  menu.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("a[href]")) {
-      // Keep the anchor visible through its default navigation action.
-      requestAnimationFrame(() => {
-        menu.open = false;
-      });
-    }
-  });
-  document.addEventListener("pointerdown", (event) => {
-    if (
-      menu.open &&
-      event.target instanceof Node &&
-      !menu.contains(event.target)
-    )
-      menu.open = false;
-  });
-  document.addEventListener("keydown", (event) => {
-    if (
-      event.key !== "Escape" ||
-      !menu.open ||
-      document.querySelector("dialog[open]")
-    )
-      return;
-    menu.open = false;
-    summary.focus({ preventScroll: true });
-    event.preventDefault();
-  });
-  // Follow the CSS visibility instead of duplicating its responsive breakpoint.
-  const closeIfHidden = () => {
-    if (menu.open && window.getComputedStyle(menu).display === "none")
-      menu.open = false;
-  };
-  window.addEventListener("resize", closeIfHidden, { passive: true });
-  closeIfHidden();
-}
-
 function setupCurrentSection() {
   if (!("IntersectionObserver" in window)) return;
   const links = Array.from(
@@ -461,33 +331,20 @@ function setupCurrentSection() {
 }
 
 function setupEntrances() {
-  const enteringAtTop =
-    !window.location.hash || window.location.hash === "#main";
-  document
-    .querySelectorAll<HTMLElement>("[data-enter]")
-    .forEach((element, index) => {
-      const bounds = element.getBoundingClientRect();
-      if (
-        enteringAtTop &&
-        index < 2 &&
-        bounds.bottom > 0 &&
-        bounds.top < window.innerHeight
-      )
-        animateIn(element, 500, 12, index * 90);
-    });
   if (!("IntersectionObserver" in window)) return;
   const observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         observer.unobserve(entry.target);
-        animateIn(entry.target, 440, 12);
+        if (entry.target.closest(".is-sticky")) return;
+        animateIn(entry.target, 650, 24);
       });
     },
     { threshold: 0.12 },
   );
   document
-    .querySelectorAll("[data-reveal]")
+    .querySelectorAll("[data-reveal], .feature-visual")
     .forEach((element) => observer.observe(element));
 }
 
@@ -497,12 +354,14 @@ function start() {
       activeAnimations.forEach((animation) => animation.cancel());
   });
   const setups = [
-    ...Array.from(
-      document.querySelectorAll<HTMLElement>("[data-tour]"),
-      (root) => () => setupTour(root),
-    ),
+    () =>
+      setupStory(document.querySelector<HTMLElement>(".hero")!, reducedMotion),
+    () =>
+      setupGallery(
+        document.querySelector<HTMLElement>(".features")!,
+        reducedMotion,
+      ),
     setupPreview,
-    setupMobileMenu,
     setupCurrentSection,
     setupEntrances,
   ];

@@ -1,0 +1,38 @@
+---
+import { Image } from "astro:assets";
+import onepile from "../assets/brands/onepile.png";
+import { site } from "../../site.config.mjs";
+import { translations, type Locale } from "../content/home";
+interface Props {
+  locale: Locale;
+}
+const copy = translations[Astro.props.locale];
+---
+
+<div class="credits">
+  <div class="credits-inner wrap">
+    <a href="https://www.onepiletech.com/">
+      <Image
+        src={onepile}
+        alt="OnePile"
+        width={124}
+        widths={[124, 248, 372]}
+        sizes="124px"
+        format="webp"
+        quality={96}
+        loading="lazy"
+      />
+      <span>{copy.owner}</span>
+    </a>
+    <a href="https://www.johncrm.com/">
+      <img
+        src={site.asset("brands/johncrm.svg")}
+        width="156"
+        height="21"
+        alt="JOHN CRM"
+        loading="lazy"
+      />
+      <span>{copy.chat}</span>
+    </a>
+  </div>
+</div>

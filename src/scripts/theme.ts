@@ -12,7 +12,7 @@ function applyTheme(theme: "light" | "dark") {
   root.dataset.theme = theme;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#1c2630" : "#f5f1e8");
+    ?.setAttribute("content", theme === "dark" ? "#1c2630" : "#faf7ef");
   if (!toggle) return;
   const label =
     theme === "dark" ? toggle.dataset.labelLight! : toggle.dataset.labelDark!;

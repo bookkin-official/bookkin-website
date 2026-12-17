@@ -1,0 +1,147 @@
+---
+import { getImage, Image } from "astro:assets";
+import { translations, type Locale } from "../content/home";
+import StoreLinks from "./StoreLinks.astro";
+import Icon from "./Icon.astro";
+import morning from "../assets/lifestyle/onepile-morning.png";
+import square from "../assets/lifestyle/onepile-morning-square.png";
+import tram from "../assets/lifestyle/home-on-tram.png";
+import evening from "../assets/lifestyle/onepile-evening.png";
+import homeEn from "../assets/screens/home-en.png";
+import homeHant from "../assets/screens/home-hant.png";
+import homeHans from "../assets/screens/home-hans.png";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const { hero } = translations[locale];
+const locations = [morning, tram, evening];
+// Tall screens only show part of the photo. Keep its detail at a smaller transfer size.
+const portrait = await getImage({
+  src: morning,
+  widths: [720, 960, 1280, morning.width],
+  format: "avif",
+  quality: 60,
+});
+const tablet = await getImage({
+  src: square,
+  widths: [720, 960, square.width],
+  format: "webp",
+  quality: 85,
+});
+const home = await getImage({
+  src: { en: homeEn, "zh-Hant": homeHant, "zh-Hans": homeHans }[locale],
+  width: 520,
+  format: "webp",
+  quality: 94,
+});
+---
+
+<section class="hero" aria-label={hero.label}>
+  <div class="scenery" style={`--home-screen: url("${home.src}")`}>
+    {hero.slides.map((slide, i) => {
+      const Frame = i === 0 ? Fragment : "template";
+      return (
+        <Frame>
+          <div class="scene-frame">
+            <picture data-scene={i} aria-hidden={i !== 0 ? "true" : "false"}>
+              {i === 0 && (
+                <source
+                  media="(max-aspect-ratio: 4/5)"
+                  type="image/avif"
+                  srcset={portrait.srcSet.attribute}
+                  sizes="110svh"
+                />
+              )}
+              {i === 0 && (
+                <source
+                  media="(4/5 < aspect-ratio <= 4/3)"
+                  srcset={tablet.srcSet.attribute}
+                  sizes="(max-aspect-ratio: 1/1) 100svh, 100vw"
+                />
+              )}
+              <Image
+                src={locations[i]}
+                alt={slide.alt}
+                width={locations[i].width}
+                widths={[720, 960, 1280, locations[i].width]}
+                sizes="(max-aspect-ratio: 4/5) 110svh, (max-aspect-ratio: 16/9) 178svh, 100vw"
+                format="webp"
+                quality={85}
+                loading={i === 0 ? "eager" : "lazy"}
+                fetchpriority={i === 0 ? "high" : "low"}
+              />
+            </picture>
+          </div>
+        </Frame>
+      );
+    })}
+  </div>
+  <div class="hero-inner wrap">
+    <div class="hero-copy">
+      <h1 class="scene-layers">
+        {hero.slides.map((slide, i) => (
+          <span data-scene={i} aria-hidden={i !== 0 ? "true" : "false"}>
+            <span class="headline-first">{slide.first}</span>{" "}
+            <span class="headline-last">
+              {slide.second}
+              {locale === "en" ? " " : ""}
+              <em>
+                {slide.accent}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 204 23"
+                  preserveAspectRatio="none"
+                  fill="currentColor"
+                >
+                  <path d="M3 16Q85-8 194 6l9 3q-41-1-75 2l26 1Q88 12 5 22l14-4-18 2Z" />
+                </svg>
+              </em>
+            </span>
+          </span>
+        ))}
+      </h1>
+      <div class="scene-layers hero-description">
+        {hero.slides.map((slide, i) => (
+          <p data-scene={i} aria-hidden={i !== 0 ? "true" : "false"}>
+            {slide.text}
+          </p>
+        ))}
+      </div>
+      <div class="hero-actions">
+        <StoreLinks locale={locale} />
+        <a class="explore-link" href="#features">
+          {hero.explore}
+          <Icon name="down" size={18} />
+        </a>
+      </div>
+    </div>
+    <div class="scene-controls" hidden>
+      <button type="button" class="circle previous" aria-label={hero.previous}>
+        <Icon name="arrow" size={22} />
+      </button>
+      <button type="button" class="circle next" aria-label={hero.next}>
+        <Icon name="arrow" size={22} />
+      </button>
+      <div class="scene-count" aria-hidden="true">
+        <span data-number>01</span>
+        <span class="timer">
+          <span></span>
+        </span>
+        03
+      </div>
+      <button
+        type="button"
+        class="playback"
+        aria-label={hero.pause}
+        data-pause={hero.pause}
+        data-play={hero.play}
+      >
+        <Icon name="pause" size={18} />
+        <Icon name="play" size={17} />
+      </button>
+      <span class="sr-only" role="status"></span>
+    </div>
+  </div>
+</section>

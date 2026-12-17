@@ -1,5 +1,6 @@
 // Opt-in website screenshots. Synthetic public sample data, no live services.
 // Run via website/scripts/refresh-app-screens.ps1 (one process per locale).
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -8,57 +9,61 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bookkin/core/bottom_navigation.dart';
+import 'package:bookkin/core/bookshelf_preview.dart';
 import 'package:bookkin/core/strings.dart';
 import 'package:bookkin/core/widgets.dart';
 import 'package:bookkin/data/customization.dart';
 import 'package:bookkin/data/models.dart';
 import 'package:bookkin/data/repository.dart';
 import 'package:bookkin/data/store.dart';
+import 'package:bookkin/features/home/home_book_card.dart';
 import 'package:bookkin/features/library/book_scanner_screen.dart';
 import 'package:bookkin/features/library/book_scanner_service.dart';
 import 'package:bookkin/features/library/catalog_covers.dart';
 import 'package:bookkin/features/library/profile_screen.dart';
 import 'package:bookkin/main.dart';
+import '../test/home_single_column_test.dart' show HomeFixture;
 import '../test/native_plugin_fixture.dart';
 import '../test/profile_sections_test.dart' show section;
 import '../test/shelf_cover_navigation_test.dart' show CarouselFixture;
 import '../test/shelf_categories_test.dart' show travelId;
 import '../test/support/scan_consent.dart';
-import 'knowledge_domains_preview_test.dart' as qa;
+import 'preview_support.dart' as qa;
 
 final output = Directory(
   Platform.environment['BOOKKIN_WEBSITE_SCREENS'] ??
-      '../bookkin-website/src/assets/screens',
+      '../bookkin-web/src/assets/screens',
 );
 
-List<Book> sampleBooks(String script) {
+List<Book> sampleBooks(String script, {bool withCovers = true}) {
   final titles = script == 'en'
       ? [
           'The Secret Garden',
           'A Room of One’s Own',
           'Ways of Seeing',
-          'Walden',
+          'Days at the Morisaki Bookshop',
           'The Little Prince',
           'Pride and Prejudice',
         ]
       : script == 'Hant'
-      ? ['秘密花園', '自己的房間', '觀看的方式', '瓦爾登湖', '小王子', '傲慢與偏見']
-      : ['秘密花园', '自己的房间', '观看的方式', '瓦尔登湖', '小王子', '傲慢与偏见'];
+      ? ['秘密花園', '自己的房間', '觀看的方式', '森崎書店的日子', '小王子', '傲慢與偏見']
+      : ['秘密花园', '自己的房间', '观看的方式', '森崎书店的日子', '小王子', '傲慢与偏见'];
   const authors = [
     'F. H. Burnett',
     'Virginia Woolf',
     'John Berger',
-    'H. D. Thoreau',
+    'Satoshi Yagisawa',
     'Saint-Exupéry',
     'Jane Austen',
   ];
-  const colors = [
-    0xff8aa58d,
-    0xffb08674,
-    0xff899fb4,
-    0xffbaa376,
-    0xffc18d79,
-    0xff8b889e,
+  // Use Bookkin's packaged edition thumbnails, as in play_screenshots_test.
+  const isbns = [
+    '9780143106456',
+    '9780143138891',
+    '9780140135152',
+    '9780063278677',
+    '9780156012195',
+    '9780141439518',
   ];
   return [
     for (var i = 0; i < titles.length; i++)
@@ -66,8 +71,15 @@ List<Book> sampleBooks(String script) {
         id: 'sample-${i + 1}',
         title: titles[i],
         author: authors[i],
-        category: i == 3 ? 'Nature' : 'Literature',
-        color: colors[i],
+        category: i == 2 ? 'Design' : 'Literature',
+        isbn: withCovers ? isbns[i] : '',
+        cover: withCovers
+            ? base64Encode(
+                File(
+                  'assets/portrait_books/${isbns[i]}.webp',
+                ).readAsBytesSync(),
+              )
+            : null,
         language: script == 'en' ? 'en' : 'zh',
       ),
   ];
@@ -75,6 +87,7 @@ List<Book> sampleBooks(String script) {
 
 Future<Uint8List> frameBytes(
   WidgetTester t, {
+  int height = 1688,
   bool verifyNavigation = false,
 }) async {
   late Uint8List result;
@@ -83,6 +96,8 @@ Future<Uint8List> frameBytes(
     final boundary =
         qa.capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 2);
+    expect(image.width, 780);
+    expect(image.height, height);
     if (verifyNavigation) {
       final raw = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
       for (final spot in [(34, 34), (85, 1590), (370, 1590), (514, 1590)]) {
@@ -174,7 +189,10 @@ AppData sampleData(String script, List<Book> books) => AppData(
       ['Literature', 'Nature'],
       [],
       favouriteBooks: books.take(4).toList(),
-      customization: const Customization(bookshelf: BookshelfStyle.keepsakes),
+      customization: const Customization(
+        effect: ProfileEffect.leaves,
+        bookshelf: BookshelfStyle.greenhouse,
+      ),
     ),
     Reader(
       'sample-maya',
@@ -187,7 +205,7 @@ AppData sampleData(String script, List<Book> books) => AppData(
       ),
       ['Literature', 'Design'],
       [],
-      favouriteBooks: books.skip(2).take(4).toList(),
+      favouriteBooks: books.skip(3).toList(),
     ),
   ],
 );
@@ -227,7 +245,36 @@ void main() {
         addTearDown(store.dispose);
         final suffix = script == 'en' ? 'en' : script.toLowerCase();
 
-        // A synthetic input photo made with the app's real cover widget.
+        // Render the real Home tab with only local book discussions in its feed.
+        final feed = HomeFixture()..missing = true;
+        addTearDown(feed.api.dispose);
+        for (final (i, book) in [books[3], books[4], books[0]].indexed) {
+          final key = '${i + 1}' * 64;
+          feed.extra.add({
+            'id': key,
+            'kind': 'book',
+            'book': {
+              'id': book.id,
+              'workKey': key,
+              'book': book.toJson(),
+              'ownerCount': 18 - i,
+              'viewerOwns': true,
+              'likeCount': 24 - i,
+              'commentCount': 6 - i,
+              'viewerLiked': i == 0,
+              'viewerSaved': i == 1,
+              'at': 1796958000000000 - i,
+            },
+          });
+        }
+        final home = BookkinStore(feed, initial: data.clone());
+        addTearDown(home.dispose);
+        await qa.preview(t, home, const AppShell(), script: script);
+        expect(find.byType(HomeBookCard), findsWidgets);
+        await capture(t, 'home-$suffix');
+
+        // Keep the scan independent of any saved cover or catalogue choice.
+        final scanBooks = sampleBooks(script, withCovers: false).take(3);
         await qa.preview(
           t,
           store,
@@ -236,7 +283,7 @@ void main() {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (final book in books.take(3))
+                  for (final book in scanBooks)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: SizedBox(
@@ -252,7 +299,7 @@ void main() {
           height: 210,
           script: script,
         );
-        final scanPhoto = await frameBytes(t);
+        final scanPhoto = await frameBytes(t, height: 420);
         final scanData = data.clone()
           ..books = []
           ..shelfIds = [];
@@ -264,7 +311,7 @@ void main() {
           BookScannerScreen(
             initialPhoto: scanPhoto,
             analyze: (_) async => BookScanResult([
-              for (final book in books.take(3))
+              for (final book in scanBooks)
                 ScannedBook(
                   book: Book.fromJson({
                     ...book.toJson(),
@@ -288,19 +335,20 @@ void main() {
         );
         nav.onDestinationSelected(1);
         await t.pumpAndSettle();
+        expect(find.text('Kai Wong'), findsOneWidget);
         await capture(t, 'people-$suffix');
 
         final fixture = CarouselFixture();
         fixture.copies
           ..clear()
           ..addAll(books);
-        fixture.favourites = books.take(4).map((b) => b.id).toList();
+        fixture.favourites = [books[3].id, books[0].id, books[4].id];
         fixture.categoriesById.clear();
         fixture.categoriesById[travelId] = {
           'id': travelId,
           'name': localized(script, 'Weekend reads', '週末書單', '周末书单'),
           'version': 1,
-          'bookIds': books.skip(2).map((b) => b.id).toList(),
+          'bookIds': [books[1].id, books[2].id, books[5].id],
         };
         fixture.snapshot = data.clone();
         final profileStore = BookkinStore(fixture, initial: data.clone());
@@ -322,6 +370,7 @@ void main() {
             .first;
         t.state<ScrollableState>(scroll).position.jumpTo(0);
         await t.pumpAndSettle();
+        expect(find.byType(WireframeShelfTier), findsWidgets);
         await capture(t, 'profile-$suffix');
         await t.pumpWidget(const SizedBox.shrink());
         await t.pumpAndSettle();
